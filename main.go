@@ -14,12 +14,15 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	osdialog "github.com/sqweek/dialog"
 
 	"github.com/Adine07/ImageCompressor/internal/compressor"
 )
+
+// version is injected at build time via -ldflags "-X main.version=v1.0.0".
+var version = "dev"
 
 type langStrings struct {
 	windowTitle      string
@@ -160,7 +163,7 @@ func main() {
 		return translations[currentLang]
 	}
 
-	w := a.NewWindow(tr().windowTitle)
+	w := a.NewWindow(fmt.Sprintf("%s (%s)", tr().windowTitle, version))
 	w.Resize(fyne.NewSize(940, 660))
 
 	var (
@@ -174,7 +177,11 @@ func main() {
 	homeDir, _ := os.UserHomeDir()
 	defaultOut := filepath.Join(homeDir, "Pictures", "Compressed")
 
-	titleLabel := widget.NewLabelWithStyle("ImageCompressor", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	titleLabel := widget.NewLabelWithStyle(
+		fmt.Sprintf("ImageCompressor %s", version),
+		fyne.TextAlignLeading,
+		fyne.TextStyle{Bold: true},
+	)
 	subLabel := widget.NewLabel(tr().subtitle)
 	themeTextLabel := widget.NewLabel(tr().themeLabel)
 	langTextLabel := widget.NewLabel(tr().langLabel)
@@ -196,12 +203,14 @@ func main() {
 	outDirEntry.SetText(defaultOut)
 
 	browseOutBtn := widget.NewButton(tr().browse, func() {
-		d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
-			if err == nil && uri != nil {
-				outDirEntry.SetText(uri.Path())
+		go func() {
+			dir, err := osdialog.Directory().Title(tr().outputFolder).Browse()
+			if err == nil && dir != "" {
+				fyne.Do(func() {
+					outDirEntry.SetText(dir)
+				})
 			}
-		}, w)
-		d.Show()
+		}()
 	})
 
 	isInPlaceMode := false
@@ -297,32 +306,34 @@ func main() {
 	})
 
 	pickFileBtn := widget.NewButton(tr().pickFiles, func() {
-		d := dialog.NewFileOpen(func(rc fyne.URIReadCloser, err error) {
-			if err != nil || rc == nil {
-				return
+		go func() {
+			p, err := osdialog.File().
+				Title(tr().pickFiles).
+				Filter("Images", "jpg", "jpeg", "png", "webp").
+				Load()
+			if err == nil && p != "" {
+				fyne.Do(func() {
+					mu.Lock()
+					selectedPaths = append(selectedPaths, p)
+					mu.Unlock()
+					refreshInputLabel()
+				})
 			}
-			p := rc.URI().Path()
-			_ = rc.Close()
-			mu.Lock()
-			selectedPaths = append(selectedPaths, p)
-			mu.Unlock()
-			refreshInputLabel()
-		}, w)
-		d.SetFilter(storage.NewExtensionFileFilter([]string{".jpg", ".jpeg", ".png", ".webp"}))
-		d.Show()
+		}()
 	})
 
 	pickFolderBtn := widget.NewButton(tr().pickFolder, func() {
-		d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
-			if err != nil || uri == nil {
-				return
+		go func() {
+			dir, err := osdialog.Directory().Title(tr().pickFolder).Browse()
+			if err == nil && dir != "" {
+				fyne.Do(func() {
+					mu.Lock()
+					selectedPaths = append(selectedPaths, dir)
+					mu.Unlock()
+					refreshInputLabel()
+				})
 			}
-			mu.Lock()
-			selectedPaths = append(selectedPaths, uri.Path())
-			mu.Unlock()
-			refreshInputLabel()
-		}, w)
-		d.Show()
+		}()
 	})
 
 	clearBtn := widget.NewButton(tr().reset, func() {
@@ -345,7 +356,7 @@ func main() {
 	applyLanguage := func(lang string) {
 		currentLang = lang
 		s := tr()
-		w.SetTitle(s.windowTitle)
+		w.SetTitle(fmt.Sprintf("%s (%s)", s.windowTitle, version))
 		subLabel.SetText(s.subtitle)
 		themeTextLabel.SetText(s.themeLabel)
 		langTextLabel.SetText(s.langLabel)
@@ -411,8 +422,8 @@ func main() {
 	runCompression := func(imgs []string, maxBytes int64, minQ int, inPlace bool, outDir string) {
 		running.Store(true)
 		cancelFlag.Store(false)
-		startBtn.Disable()
-		cancelBtn.Enable()
+		startBtn.Hide()
+		cancelBtn.Show()
 		pickFileBtn.Disable()
 		pickFolderBtn.Disable()
 		clearBtn.Disable()
@@ -493,8 +504,8 @@ func main() {
 
 			fyne.Do(func() {
 				running.Store(false)
-				startBtn.Enable()
-				cancelBtn.Disable()
+				cancelBtn.Hide()
+				startBtn.Show()
 				pickFileBtn.Enable()
 				pickFolderBtn.Enable()
 				clearBtn.Enable()
@@ -555,16 +566,19 @@ func main() {
 		cancelFlag.Store(true)
 		statusFooter.SetText(tr().cancelling)
 	})
-	cancelBtn.Disable()
+	cancelBtn.Importance = widget.DangerImportance
+	cancelBtn.Hide()
 
-	topBar := container.NewHBox(
-		container.NewVBox(titleLabel, subLabel),
-		layout.NewSpacer(),
-		themeTextLabel,
-		themeSelect,
-		langTextLabel,
-		langSelect,
+	controlsBox := container.NewCenter(
+		container.NewHBox(
+			themeTextLabel,
+			themeSelect,
+			layout.NewSpacer(),
+			langTextLabel,
+			langSelect,
+		),
 	)
+	topBar := container.NewBorder(nil, nil, container.NewVBox(titleLabel, subLabel), controlsBox)
 
 	inputCard := widget.NewCard("", "", container.NewVBox(
 		inputInfo,

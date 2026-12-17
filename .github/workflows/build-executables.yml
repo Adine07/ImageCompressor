@@ -5,7 +5,12 @@ on:
     branches:
       - main
       - master
+    tags:
+      - "v*"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -20,11 +25,22 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}"
+          if ("${{ github.ref_type }}" -ne "tag") {
+            $shortSha = "${{ github.sha }}".Substring(0, 7)
+            $v = "dev-$shortSha"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
       - name: Build ImageCompressor.exe
         run: |
           go mod download
           go test ./internal/compressor/...
-          go build -ldflags="-s -w -H windowsgui" -o ImageCompressor.exe .
+          go build -ldflags="-s -w -H windowsgui -X main.version=${{ steps.ver.outputs.version }}" -o ImageCompressor.exe .
 
       - name: Upload Windows executable artifact
         uses: actions/upload-artifact@v4
@@ -50,11 +66,20 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Determine version
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "version=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build ImageCompressor (Linux)
         run: |
           go mod download
           go test ./internal/compressor/...
-          go build -ldflags="-s -w" -o ImageCompressor .
+          go build -ldflags="-s -w -X main.version=${{ steps.ver.outputs.version }}" -o ImageCompressor .
 
       - name: Upload Linux executable artifact
         uses: actions/upload-artifact@v4
@@ -62,3 +87,29 @@ jobs:
           name: ImageCompressor-Linux
           path: ImageCompressor
           if-no-files-found: error
+
+  release:
+    needs: [build-windows, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ImageCompressor-Windows-exe
+          path: release-assets
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ImageCompressor-Linux
+          path: release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/ImageCompressor.exe
+            release-assets/ImageCompressor
+          generate_release_notes: true
