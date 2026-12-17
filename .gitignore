@@ -1,11 +1,15 @@
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-build/
+# Binaries & build outputs
+ImageCompressor
+ImageCompressor.exe
 dist/
-*.spec
+build/
+
+# Compressed outputs
 output/
 compressed/
+
+# OS & Editor files
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

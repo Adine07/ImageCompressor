@@ -1,11 +1,11 @@
 # ImageCompressor
 
 [![Build Executables (Windows & Linux)](https://github.com/Adine07/ImageCompressor/actions/workflows/build-executables.yml/badge.svg)](https://github.com/Adine07/ImageCompressor/actions/workflows/build-executables.yml)
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
-![GUI](https://img.shields.io/badge/GUI-PySide6-41CD52?logo=qt&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)
+![GUI](https://img.shields.io/badge/GUI-Fyne%20v2-007ACC)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-lightgrey)
 
-A cross-platform, dark-themed desktop utility built with Python and PySide6 to batch-compress oversized images below a target file size (default **2.00 MB**) **without stripping EXIF, GPS location, or ICC color metadata**.
+A lightweight, cross-platform desktop utility built with **Go** and **Fyne v2** to batch-compress oversized images below a target file size (default **2.00 MB**) **without stripping EXIF, GPS location, or ICC color metadata**.
 
 Designed for field documentation, GIS, and survey workflows where images must meet strict upload size limits while preserving embedded geotags and camera timestamps.
 
@@ -13,13 +13,13 @@ Designed for field documentation, GIS, and survey workflows where images must me
 
 ## Key Features
 
-- **Lossless Metadata Preservation**: Retains full `EXIF` segments (including `GPSLatitude`, `GPSLongitude`, camera make/model, and timestamps), `ICC` color profiles, and `PNG` text chunks. Automatically normalizes the `Orientation` tag after transposing pixels so images never appear rotated twice.
+- **Native Single Binary**: Compiles to a standalone native executable with zero Python/runtime overhead.
+- **Lossless JPEG Metadata Preservation**: Extracts and re-injects raw JPEG `APP1` (EXIF/XMP), `APP2` (ICC), `APP13` (IPTC), and `COM` segments directly after encoding—ensuring `GPSLatitude`, `GPSLongitude`, timestamps, and camera info remain 100% intact. Automatically normalizes the `Orientation` tag after transposing pixels.
 - **Smart Two-Stage Compression**:
   1. **Skip Under Limit**: Files already at or below the target size are copied untouched (or skipped in-place) to avoid unnecessary quality loss.
-  2. **Quality Binary Search + Adaptive Downscaling**: Finds the highest JPEG/WebP quality (down to the configured minimum) that fits under the target size at native resolution before progressively downscaling dimensions (`0.85x` per step) only if necessary.
-- **Modern Cross-Platform GUI**: Clean dark-mode interface powered by `PySide6` with drag-and-drop support for files and folders, real-time progress tracking, cancellation support, and a per-file summary table showing before/after sizes and EXIF GPS verification.
-- **Flexible Output Modes**: Save compressed copies to a dedicated output directory or overwrite originals in-place with an explicit confirmation prompt.
-- **Pre-built Standalone Binaries**: Automated CI builds via GitHub Actions for both **Windows (`.exe`)** and **Linux**.
+  2. **Quality Binary Search + Adaptive Downscaling**: Finds the highest JPEG quality (down to the configured minimum) that fits under the target size at native resolution before progressively downscaling dimensions (`0.85x` per step via `CatmullRom`) only if necessary.
+- **Cross-Platform Dark GUI**: Clean dark-themed interface powered by `Fyne v2` with drag-and-drop support, real-time progress bar, cancellation support, and a per-file summary table showing before/after sizes and EXIF GPS status.
+- **Automated CI Builds**: GitHub Actions compiles standalone binaries for both **Windows (`.exe`)** and **Linux**.
 
 ---
 
@@ -30,18 +30,22 @@ ImageCompressor/
 ├── .github/
 │   └── workflows/
 │       └── build-executables.yml   # CI workflow for Windows & Linux binaries
-├── app.py                          # PySide6 dark-themed GUI & background worker
-├── compressor.py                   # Core compression engine & EXIF preservation logic
-├── requirements.txt                # Python dependencies
+├── internal/
+│   └── compressor/
+│       ├── compressor.go           # Core compression engine & batch collector
+│       ├── compressor_test.go      # Unit tests for compression & EXIF preservation
+│       └── exif.go                 # JPEG segment parser/injector & orientation handler
+├── main.go                         # Fyne v2 dark-themed GUI
+├── go.mod
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## Quick Start (Standalone Executables)
+## Quick Start (Pre-built Executables)
 
-If you do not want to set up Python locally, download the pre-built binary from GitHub Actions:
+Download the standalone binary built by GitHub Actions:
 
 1. Open the [**Actions**](https://github.com/Adine07/ImageCompressor/actions) tab in this repository.
 2. Select the latest successful **Build Executables (Windows & Linux)** workflow run.
@@ -55,84 +59,59 @@ If you do not want to set up Python locally, download the pre-built binary from 
 
 ---
 
-## Installation & Running from Source
+## Building & Running from Source
 
 ### Prerequisites
 
-- **Python 3.10+** (3.12 recommended)
-- `python3-venv` (on Debian/Ubuntu/Linux Mint: `sudo apt install python3-venv`)
+- **Go 1.24+**
+- **C compiler (`gcc`)** (for Fyne CGO bindings)
+- **Linux only**: OpenGL, X11, and Wayland development headers:
+  ```bash
+  sudo apt update && sudo apt install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+  ```
 
-> Using a **virtual environment (`venv`)** is strongly recommended to keep dependencies isolated from your system Python installation.
-
-### Linux (Ubuntu / Linux Mint)
+### Run Locally
 
 ```bash
 git clone https://github.com/Adine07/ImageCompressor.git
 cd ImageCompressor
 
-python3 -m venv .venv
-source .venv/bin/activate
-
-pip install --upgrade pip
-pip install -r requirements.txt
-
-python app.py
+go mod download
+go run .
 ```
 
-### Windows (PowerShell / CMD)
+### Build Optimized Executables
 
-```powershell
-git clone https://github.com/Adine07/ImageCompressor.git
-cd ImageCompressor
+- **Linux:**
+  ```bash
+  go build -ldflags="-s -w" -o ImageCompressor .
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  go build -ldflags="-s -w -H windowsgui" -o ImageCompressor.exe .
+  ```
 
-python -m venv .venv
-.venv\Scripts\activate
+### Run Unit Tests
 
-pip install --upgrade pip
-pip install -r requirements.txt
-
-python app.py
+```bash
+go test -v ./internal/compressor/...
 ```
 
 ---
 
-## Usage
-
-1. **Add Images**: Drag and drop individual image files or folders onto the drop zone, or use **Pilih File...** / **Pilih Folder...** (toggle **Scan Subfolder** if needed).
-2. **Configure Limits**:
-   - **Target Maksimal (MB)**: Maximum allowed output size (default `2.00 MB`, range `0.10–50.00 MB`).
-   - **Min Quality JPEG**: Lowest acceptable JPEG/WebP quality during binary search before falling back to resolution scaling (default `60`).
-3. **Choose Output Mode**:
-   - **Simpan ke Folder Output**: Writes processed images to a separate folder (default `~/Pictures/Compressed`).
-   - **Timpa File Asli (In-Place)**: Overwrites original files directly (prompts for confirmation first).
-4. **Start**: Click **Mulai Kompres** and inspect the results table, including the **EXIF GPS** column confirming whether geotags remain intact.
-
-### Supported Formats
+## Supported Formats
 
 | Format | Compression Strategy | Metadata Preserved |
 | --- | --- | --- |
-| `.jpg` / `.jpeg` | Progressive JPEG, quality binary search + adaptive downscale | EXIF, GPS, ICC Profile |
-| `.webp` | Lossy WebP, quality binary search + adaptive downscale | EXIF, GPS, ICC Profile |
-| `.png` | Lossless optimize (`compress_level=9`) + adaptive downscale | EXIF, ICC Profile, PNG Text Chunks |
-
----
-
-## Building Binaries Manually
-
-To package a standalone executable locally on your target OS using **PyInstaller**:
-
-```bash
-pip install pyinstaller
-pyinstaller --noconsole --onefile --name ImageCompressor app.py
-```
-
-The resulting binary will be placed in `dist/ImageCompressor.exe` (Windows) or `dist/ImageCompressor` (Linux).
+| `.jpg` / `.jpeg` | Quality binary search + adaptive `CatmullRom` downscale | Full `APP1` (EXIF/GPS/XMP), `APP2` (ICC), `APP13`, `COM` |
+| `.webp` | Decoded & re-encoded to JPEG for size optimization | — |
+| `.png` | `BestCompression` + adaptive downscale | — |
 
 ---
 
 ## Verifying Metadata Preservation
 
-You can verify that GPS coordinates remain intact after compression using [`exiftool`](https://exiftool.org/):
+Verify that GPS coordinates remain intact after compression using [`exiftool`](https://exiftool.org/):
 
 ```bash
 exiftool -Make -GPSLatitude -GPSLongitude -n "/path/to/compressed/image.jpg"
