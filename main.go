@@ -16,7 +16,7 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-	osdialog "github.com/sqweek/dialog"
+	"github.com/ncruces/zenity"
 
 	"github.com/Adine07/ImageCompressor/internal/compressor"
 )
@@ -204,7 +204,7 @@ func main() {
 
 	browseOutBtn := widget.NewButton(tr().browse, func() {
 		go func() {
-			dir, err := osdialog.Directory().Title(tr().outputFolder).Browse()
+			dir, err := zenity.SelectFile(zenity.Title(tr().outputFolder), zenity.Directory())
 			if err == nil && dir != "" {
 				fyne.Do(func() {
 					outDirEntry.SetText(dir)
@@ -307,14 +307,18 @@ func main() {
 
 	pickFileBtn := widget.NewButton(tr().pickFiles, func() {
 		go func() {
-			p, err := osdialog.File().
-				Title(tr().pickFiles).
-				Filter("Images", "jpg", "jpeg", "png", "webp").
-				Load()
-			if err == nil && p != "" {
+			paths, err := zenity.SelectFileMultiple(
+				zenity.Title(tr().pickFiles),
+				zenity.FileFilter{
+					Name:     "Images",
+					Patterns: []string{"*.jpg", "*.jpeg", "*.png", "*.webp"},
+					CaseFold: true,
+				},
+			)
+			if err == nil && len(paths) > 0 {
 				fyne.Do(func() {
 					mu.Lock()
-					selectedPaths = append(selectedPaths, p)
+					selectedPaths = append(selectedPaths, paths...)
 					mu.Unlock()
 					refreshInputLabel()
 				})
@@ -324,7 +328,7 @@ func main() {
 
 	pickFolderBtn := widget.NewButton(tr().pickFolder, func() {
 		go func() {
-			dir, err := osdialog.Directory().Title(tr().pickFolder).Browse()
+			dir, err := zenity.SelectFile(zenity.Title(tr().pickFolder), zenity.Directory())
 			if err == nil && dir != "" {
 				fyne.Do(func() {
 					mu.Lock()
