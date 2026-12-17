@@ -1,7 +1,7 @@
 # ImageCompressor
 
 [![Build Executables (Windows & Linux)](https://github.com/Adine07/ImageCompressor/actions/workflows/build-executables.yml/badge.svg)](https://github.com/Adine07/ImageCompressor/actions/workflows/build-executables.yml)
-![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
 ![GUI](https://img.shields.io/badge/GUI-Fyne%20v2-007ACC)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-lightgrey)
 
@@ -13,13 +13,13 @@ Designed for field documentation, GIS, and survey workflows where images must me
 
 ## Key Features
 
-- **Native Single Binary**: Compiles to a standalone native executable with zero Python/runtime overhead.
+- **Native Single Binary**: Compiles to a standalone native executable with zero external runtime overhead.
 - **Lossless JPEG Metadata Preservation**: Extracts and re-injects raw JPEG `APP1` (EXIF/XMP), `APP2` (ICC), `APP13` (IPTC), and `COM` segments directly after encoding—ensuring `GPSLatitude`, `GPSLongitude`, timestamps, and camera info remain 100% intact. Automatically normalizes the `Orientation` tag after transposing pixels.
 - **Smart Two-Stage Compression**:
   1. **Skip Under Limit**: Files already at or below the target size are copied untouched (or skipped in-place) to avoid unnecessary quality loss.
   2. **Quality Binary Search + Adaptive Downscaling**: Finds the highest JPEG quality (down to the configured minimum) that fits under the target size at native resolution before progressively downscaling dimensions (`0.85x` per step via `CatmullRom`) only if necessary.
-- **Cross-Platform GUI (Light & Dark Themes + Bilingual)**: Clean interface powered by `Fyne v2` defaulting to **Light Mode** and **English**, with instant runtime toggles for **Dark Mode** and **Bahasa Indonesia**, drag-and-drop support, real-time progress bar, cancellation support, and a per-file summary table showing before/after sizes and EXIF GPS status.
-- **Automated CI Builds**: GitHub Actions compiles standalone binaries for both **Windows (`.exe`)** and **Linux**.
+- **Cross-Platform GUI**: Built with `Fyne v2`, defaulting to **Light Mode** and **English** with instant runtime toggles for **Dark Mode** and **Bahasa Indonesia**, drag-and-drop support, native OS multi-file/folder dialogs (`zenity` / Windows Explorer), real-time progress tracking, and a per-file summary table with EXIF GPS status.
+- **Automated CI & Releases**: GitHub Actions compiles standalone binaries for both **Windows (`.exe`)** and **Linux**, and automatically publishes assets to **GitHub Releases** on `v*` tags.
 
 ---
 
@@ -29,14 +29,16 @@ Designed for field documentation, GIS, and survey workflows where images must me
 ImageCompressor/
 ├── .github/
 │   └── workflows/
-│       └── build-executables.yml   # CI workflow for Windows & Linux binaries
+│       └── build-executables.yml   # CI workflow for Windows & Linux binaries + Releases
 ├── internal/
 │   └── compressor/
 │       ├── compressor.go           # Core compression engine & batch collector
 │       ├── compressor_test.go      # Unit tests for compression & EXIF preservation
 │       └── exif.go                 # JPEG segment parser/injector & orientation handler
-├── main.go                         # Fyne v2 dark-themed GUI
+├── FyneApp.toml                    # Fyne application metadata
+├── main.go                         # Fyne v2 GUI (Light/Dark, EN/ID, native OS dialogs)
 ├── go.mod
+├── go.sum
 ├── .gitignore
 └── README.md
 ```
@@ -45,17 +47,21 @@ ImageCompressor/
 
 ## Quick Start (Pre-built Executables)
 
-Download the standalone binary built by GitHub Actions:
+### Option 1: GitHub Releases (Recommended)
 
-1. Open the [**Actions**](https://github.com/Adine07/ImageCompressor/actions) tab in this repository.
-2. Select the latest successful **Build Executables (Windows & Linux)** workflow run.
-3. Scroll down to **Artifacts** and download the package for your OS:
-   - **`ImageCompressor-Windows-exe`** → Extract and run `ImageCompressor.exe`.
-   - **`ImageCompressor-Linux`** → Built on Ubuntu 24.04 LTS (compatible with Linux Mint 22.x / Ubuntu 24.04+). Extract and grant execution permission:
+1. Open the [**Releases**](https://github.com/Adine07/ImageCompressor/releases) page.
+2. Download the binary for your OS:
+   - **`ImageCompressor.exe`** (Windows) → Double-click to run.
+   - **`ImageCompressor`** (Linux, built on Ubuntu 24.04 LTS / Linux Mint 22.x+) → Grant execution permission and run:
      ```bash
      chmod +x ImageCompressor
      ./ImageCompressor
      ```
+
+### Option 2: Latest Development Build (Actions Artifacts)
+
+1. Open the [**Actions**](https://github.com/Adine07/ImageCompressor/actions) tab and select the latest **Build Executables (Windows & Linux)** run.
+2. Scroll to **Artifacts** and download **`ImageCompressor-Windows-exe`** or **`ImageCompressor-Linux`**.
 
 ---
 
@@ -63,11 +69,11 @@ Download the standalone binary built by GitHub Actions:
 
 ### Prerequisites
 
-- **Go 1.24+**
+- **Go 1.26+**
 - **C compiler (`gcc`)** (for Fyne CGO bindings)
-- **Linux only**: OpenGL, X11, Wayland, and GTK3 development headers:
+- **Linux only**: OpenGL, X11, and Wayland development headers (plus `zenity` at runtime, pre-installed on most desktop distros):
   ```bash
-  sudo apt update && sudo apt install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev libgtk-3-dev
+  sudo apt update && sudo apt install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
   ```
 
 ### Run Locally
@@ -84,11 +90,11 @@ go run .
 
 - **Linux:**
   ```bash
-  go build -ldflags="-s -w" -o ImageCompressor .
+  go build -ldflags="-s -w -X main.version=v1.0.0" -o ImageCompressor .
   ```
 - **Windows (PowerShell):**
   ```powershell
-  go build -ldflags="-s -w -H windowsgui" -o ImageCompressor.exe .
+  go build -ldflags="-s -w -H windowsgui -X main.version=v1.0.0" -o ImageCompressor.exe .
   ```
 
 ### Run Unit Tests
