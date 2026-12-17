@@ -21,6 +21,127 @@ import (
 	"github.com/Adine07/ImageCompressor/internal/compressor"
 )
 
+type langStrings struct {
+	windowTitle      string
+	subtitle         string
+	themeLabel       string
+	themeLight       string
+	themeDark        string
+	langLabel        string
+	dropHint         string
+	sourcesSelected  string
+	pickFiles        string
+	pickFolder       string
+	reset            string
+	scanSubfolders   string
+	targetMaxMB      string
+	minQuality       string
+	modeOutputDir    string
+	modeInPlace      string
+	outputFolder     string
+	browse           string
+	startCompress    string
+	cancel           string
+	cancelling       string
+	ready            string
+	processing       string
+	doneSummary      string
+	emptyTitle       string
+	emptyMsg         string
+	invalidMaxMB     string
+	invalidMinQ      string
+	emptyOutDir      string
+	confirmTitle     string
+	confirmMsg       string
+	headers          []string
+	gpsPreserved     string
+	gpsExifNoGPS     string
+	gpsEmpty         string
+	statusSkipped    string
+	statusOK         string
+}
+
+var translations = map[string]langStrings{
+	"en": {
+		windowTitle:     "ImageCompressor — Keep EXIF & GPS Metadata",
+		subtitle:        "Compress images above the size limit (default < 2 MB) while preserving EXIF & GPS metadata.",
+		themeLabel:      "Theme:",
+		themeLight:      "Light",
+		themeDark:       "Dark",
+		langLabel:       "Language:",
+		dropHint:        "Drag & drop image files or folders here, or choose below:",
+		sourcesSelected: "%d source(s) selected (%d image file(s) detected)",
+		pickFiles:       "Select Files...",
+		pickFolder:      "Select Folder...",
+		reset:           "Reset",
+		scanSubfolders:  "Scan Subfolders",
+		targetMaxMB:     "Max Size (MB):",
+		minQuality:      "Min JPEG Quality:",
+		modeOutputDir:   "Save to Output Folder",
+		modeInPlace:     "Overwrite Originals (In-Place)",
+		outputFolder:    "Output Folder:",
+		browse:          "Browse...",
+		startCompress:   "Start Compression",
+		cancel:          "Cancel",
+		cancelling:      "Cancelling...",
+		ready:           "Ready.",
+		processing:      "Processing %d/%d...",
+		doneSummary:     "Done: %d compressed, %d skipped (already <= limit), %d error(s).",
+		emptyTitle:      "No Images",
+		emptyMsg:        "Please select at least 1 image file or folder.",
+		invalidMaxMB:    "Invalid Max Size (MB) value.",
+		invalidMinQ:     "Min Quality must be between 20 and 95.",
+		emptyOutDir:     "Output folder cannot be empty.",
+		confirmTitle:    "Confirm In-Place Overwrite",
+		confirmMsg:      "%d file(s) will be checked and files above %.2f MB will be overwritten directly. Continue?",
+		headers:         []string{"File", "Before", "After", "Saved", "EXIF GPS", "Status"},
+		gpsPreserved:    "Preserved",
+		gpsExifNoGPS:    "EXIF (No GPS)",
+		gpsEmpty:        "None",
+		statusSkipped:   "Skipped (<= limit)",
+		statusOK:        "OK (Q=%d, %d%%)",
+	},
+	"id": {
+		windowTitle:     "ImageCompressor — Jaga Metadata EXIF & GPS",
+		subtitle:        "Kompres foto di atas batas ukuran (default < 2 MB) tanpa menghapus metadata EXIF & GPS.",
+		themeLabel:      "Tema:",
+		themeLight:      "Terang",
+		themeDark:       "Gelap",
+		langLabel:       "Bahasa:",
+		dropHint:        "Tarik & lepas file/folder ke jendela ini, atau pilih lewat tombol di bawah:",
+		sourcesSelected: "%d sumber dipilih (%d file gambar terdeteksi)",
+		pickFiles:       "Pilih File...",
+		pickFolder:      "Pilih Folder...",
+		reset:           "Reset",
+		scanSubfolders:  "Scan Subfolder",
+		targetMaxMB:     "Target Max (MB):",
+		minQuality:      "Min Quality JPEG:",
+		modeOutputDir:   "Simpan ke Folder Output",
+		modeInPlace:     "Timpa File Asli (In-Place)",
+		outputFolder:    "Folder Output:",
+		browse:          "Browse...",
+		startCompress:   "Mulai Kompres",
+		cancel:          "Batal",
+		cancelling:      "Membatalkan...",
+		ready:           "Siap.",
+		processing:      "Memproses %d/%d...",
+		doneSummary:     "Selesai: %d dikompres, %d di-skip (sudah <= batas), %d error.",
+		emptyTitle:      "Kosong",
+		emptyMsg:        "Pilih minimal 1 file atau folder berisi gambar.",
+		invalidMaxMB:    "Target Maksimal (MB) tidak valid.",
+		invalidMinQ:     "Min Quality harus antara 20 dan 95.",
+		emptyOutDir:     "Folder output tidak boleh kosong.",
+		confirmTitle:    "Konfirmasi Timpa Asli",
+		confirmMsg:      "%d file akan diperiksa dan file di atas %.2f MB akan ditimpa langsung. Lanjutkan?",
+		headers:         []string{"File", "Awal", "Akhir", "Hemat", "EXIF GPS", "Status"},
+		gpsPreserved:    "Terjaga",
+		gpsExifNoGPS:    "EXIF (No GPS)",
+		gpsEmpty:        "Kosong",
+		statusSkipped:   "Skip (sudah <= batas)",
+		statusOK:        "OK (Q=%d, %d%%)",
+	},
+}
+
 type tableRow struct {
 	file   string
 	before string
@@ -32,10 +153,15 @@ type tableRow struct {
 
 func main() {
 	a := app.NewWithID("com.adine07.imagecompressor")
-	a.Settings().SetTheme(theme.DarkTheme())
+	a.Settings().SetTheme(theme.LightTheme())
 
-	w := a.NewWindow("ImageCompressor — Keep EXIF & GPS Metadata")
-	w.Resize(fyne.NewSize(900, 640))
+	currentLang := "en"
+	tr := func() langStrings {
+		return translations[currentLang]
+	}
+
+	w := a.NewWindow(tr().windowTitle)
+	w.Resize(fyne.NewSize(940, 660))
 
 	var (
 		mu            sync.Mutex
@@ -49,21 +175,27 @@ func main() {
 	defaultOut := filepath.Join(homeDir, "Pictures", "Compressed")
 
 	titleLabel := widget.NewLabelWithStyle("ImageCompressor", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	subLabel := widget.NewLabel("Kompres foto di atas batas ukuran (default < 2 MB) tanpa menghapus metadata EXIF & GPS.")
+	subLabel := widget.NewLabel(tr().subtitle)
+	themeTextLabel := widget.NewLabel(tr().themeLabel)
+	langTextLabel := widget.NewLabel(tr().langLabel)
 
-	inputInfo := widget.NewLabel("Tarik & lepas file/folder ke jendela ini, atau pilih lewat tombol di bawah:")
-	recursiveChk := widget.NewCheck("Scan Subfolder", nil)
+	inputInfo := widget.NewLabel(tr().dropHint)
+	recursiveChk := widget.NewCheck(tr().scanSubfolders, nil)
 	recursiveChk.SetChecked(true)
 
+	maxMBLabel := widget.NewLabel(tr().targetMaxMB)
 	maxMBEntry := widget.NewEntry()
 	maxMBEntry.SetText("2.00")
+
+	minQualLabel := widget.NewLabel(tr().minQuality)
 	minQualEntry := widget.NewEntry()
 	minQualEntry.SetText("60")
 
+	outFolderLabel := widget.NewLabel(tr().outputFolder)
 	outDirEntry := widget.NewEntry()
 	outDirEntry.SetText(defaultOut)
 
-	browseOutBtn := widget.NewButton("Browse...", func() {
+	browseOutBtn := widget.NewButton(tr().browse, func() {
 		d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
 			if err == nil && uri != nil {
 				outDirEntry.SetText(uri.Path())
@@ -72,8 +204,10 @@ func main() {
 		d.Show()
 	})
 
-	modeRadio := widget.NewRadioGroup([]string{"Simpan ke Folder Output", "Timpa File Asli (In-Place)"}, func(val string) {
-		if val == "Timpa File Asli (In-Place)" {
+	isInPlaceMode := false
+	modeRadio := widget.NewRadioGroup([]string{tr().modeOutputDir, tr().modeInPlace}, func(val string) {
+		isInPlaceMode = (val == translations["en"].modeInPlace || val == translations["id"].modeInPlace)
+		if isInPlaceMode {
 			outDirEntry.Disable()
 			browseOutBtn.Disable()
 		} else {
@@ -81,18 +215,17 @@ func main() {
 			browseOutBtn.Enable()
 		}
 	})
-	modeRadio.SetSelected("Simpan ke Folder Output")
+	modeRadio.SetSelected(tr().modeOutputDir)
 	modeRadio.Horizontal = true
 
 	progressBar := widget.NewProgressBar()
-	statusFooter := widget.NewLabel("Siap.")
+	statusFooter := widget.NewLabel(tr().ready)
 
-	headers := []string{"File", "Awal", "Akhir", "Hemat", "EXIF GPS", "Status"}
 	resultsTable := widget.NewTable(
 		func() (int, int) {
 			mu.Lock()
 			defer mu.Unlock()
-			return len(rows) + 1, len(headers)
+			return len(rows) + 1, 6
 		},
 		func() fyne.CanvasObject {
 			return widget.NewLabel("Template")
@@ -101,7 +234,7 @@ func main() {
 			lbl := obj.(*widget.Label)
 			if id.Row == 0 {
 				lbl.TextStyle = fyne.TextStyle{Bold: true}
-				lbl.SetText(headers[id.Col])
+				lbl.SetText(tr().headers[id.Col])
 				return
 			}
 			lbl.TextStyle = fyne.TextStyle{}
@@ -128,23 +261,23 @@ func main() {
 			}
 		},
 	)
-	resultsTable.SetColumnWidth(0, 280)
+	resultsTable.SetColumnWidth(0, 290)
 	resultsTable.SetColumnWidth(1, 90)
 	resultsTable.SetColumnWidth(2, 90)
 	resultsTable.SetColumnWidth(3, 80)
 	resultsTable.SetColumnWidth(4, 120)
-	resultsTable.SetColumnWidth(5, 190)
+	resultsTable.SetColumnWidth(5, 200)
 
 	refreshInputLabel := func() {
 		mu.Lock()
 		pathsCopy := append([]string(nil), selectedPaths...)
 		mu.Unlock()
 		if len(pathsCopy) == 0 {
-			inputInfo.SetText("Tarik & lepas file/folder ke jendela ini, atau pilih lewat tombol di bawah:")
+			inputInfo.SetText(tr().dropHint)
 			return
 		}
 		imgs, _ := compressor.CollectImages(pathsCopy, recursiveChk.Checked)
-		inputInfo.SetText(fmt.Sprintf("%d sumber dipilih (%d file gambar terdeteksi)", len(pathsCopy), len(imgs)))
+		inputInfo.SetText(fmt.Sprintf(tr().sourcesSelected, len(pathsCopy), len(imgs)))
 	}
 
 	recursiveChk.OnChanged = func(_ bool) {
@@ -163,7 +296,7 @@ func main() {
 		refreshInputLabel()
 	})
 
-	pickFileBtn := widget.NewButton("Pilih File...", func() {
+	pickFileBtn := widget.NewButton(tr().pickFiles, func() {
 		d := dialog.NewFileOpen(func(rc fyne.URIReadCloser, err error) {
 			if err != nil || rc == nil {
 				return
@@ -179,7 +312,7 @@ func main() {
 		d.Show()
 	})
 
-	pickFolderBtn := widget.NewButton("Pilih Folder...", func() {
+	pickFolderBtn := widget.NewButton(tr().pickFolder, func() {
 		d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
 			if err != nil || uri == nil {
 				return
@@ -192,7 +325,7 @@ func main() {
 		d.Show()
 	})
 
-	clearBtn := widget.NewButton("Reset", func() {
+	clearBtn := widget.NewButton(tr().reset, func() {
 		if running.Load() {
 			return
 		}
@@ -203,10 +336,70 @@ func main() {
 		progressBar.SetValue(0)
 		resultsTable.Refresh()
 		refreshInputLabel()
-		statusFooter.SetText("Siap.")
+		statusFooter.SetText(tr().ready)
 	})
 
 	var startBtn, cancelBtn *widget.Button
+	var themeSelect *widget.Select
+
+	applyLanguage := func(lang string) {
+		currentLang = lang
+		s := tr()
+		w.SetTitle(s.windowTitle)
+		subLabel.SetText(s.subtitle)
+		themeTextLabel.SetText(s.themeLabel)
+		langTextLabel.SetText(s.langLabel)
+		pickFileBtn.SetText(s.pickFiles)
+		pickFolderBtn.SetText(s.pickFolder)
+		clearBtn.SetText(s.reset)
+		recursiveChk.SetText(s.scanSubfolders)
+		maxMBLabel.SetText(s.targetMaxMB)
+		minQualLabel.SetText(s.minQuality)
+		outFolderLabel.SetText(s.outputFolder)
+		browseOutBtn.SetText(s.browse)
+		startBtn.SetText(s.startCompress)
+		cancelBtn.SetText(s.cancel)
+
+		isDark := themeSelect.Selected == translations["en"].themeDark || themeSelect.Selected == translations["id"].themeDark
+		themeSelect.Options = []string{s.themeLight, s.themeDark}
+		if isDark {
+			themeSelect.SetSelected(s.themeDark)
+		} else {
+			themeSelect.SetSelected(s.themeLight)
+		}
+
+		modeRadio.Options = []string{s.modeOutputDir, s.modeInPlace}
+		if isInPlaceMode {
+			modeRadio.SetSelected(s.modeInPlace)
+		} else {
+			modeRadio.SetSelected(s.modeOutputDir)
+		}
+		modeRadio.Refresh()
+
+		refreshInputLabel()
+		resultsTable.Refresh()
+		if !running.Load() {
+			statusFooter.SetText(s.ready)
+		}
+	}
+
+	themeSelect = widget.NewSelect([]string{tr().themeLight, tr().themeDark}, func(selected string) {
+		if selected == translations["en"].themeDark || selected == translations["id"].themeDark {
+			a.Settings().SetTheme(theme.DarkTheme())
+		} else {
+			a.Settings().SetTheme(theme.LightTheme())
+		}
+	})
+	themeSelect.SetSelected(tr().themeLight)
+
+	langSelect := widget.NewSelect([]string{"English", "Bahasa Indonesia"}, func(selected string) {
+		if selected == "Bahasa Indonesia" {
+			applyLanguage("id")
+		} else {
+			applyLanguage("en")
+		}
+	})
+	langSelect.SetSelected("English")
 
 	runCompression := func(imgs []string, maxBytes int64, minQ int, inPlace bool, outDir string) {
 		running.Store(true)
@@ -242,6 +435,7 @@ func main() {
 					MaxQuality: 92,
 				})
 
+				s := tr()
 				saved := "0%"
 				switch res.Status {
 				case compressor.StatusCompressed:
@@ -256,16 +450,18 @@ func main() {
 					errCount++
 				}
 
-				gpsLabel := "Kosong"
+				gpsLabel := s.gpsEmpty
 				if res.HasGPS {
-					gpsLabel = "Terjaga"
+					gpsLabel = s.gpsPreserved
 				} else if res.HasExif {
-					gpsLabel = "EXIF (No GPS)"
+					gpsLabel = s.gpsExifNoGPS
 				}
 
 				statusText := res.Message
 				if res.Status == compressor.StatusCompressed {
-					statusText = fmt.Sprintf("OK (Q=%d, %d%%)", res.QualityUsed, int(res.ScaleUsed*100))
+					statusText = fmt.Sprintf(s.statusOK, res.QualityUsed, int(res.ScaleUsed*100))
+				} else if res.Status == compressor.StatusSkipped {
+					statusText = s.statusSkipped
 				}
 
 				newRow := tableRow{
@@ -284,60 +480,56 @@ func main() {
 					mu.Unlock()
 					progressBar.SetValue(prog)
 					resultsTable.Refresh()
-					statusFooter.SetText(fmt.Sprintf("Memproses %d/%d...", i+1, total))
+					statusFooter.SetText(fmt.Sprintf(tr().processing, i+1, total))
 				})
 			}
 
 			fyne.Do(func() {
 				running.Store(false)
 				startBtn.Enable()
-				cancelBtn.Enable()
 				cancelBtn.Disable()
 				pickFileBtn.Enable()
 				pickFolderBtn.Enable()
 				clearBtn.Enable()
-				statusFooter.SetText(fmt.Sprintf(
-					"Selesai: %d dikompres, %d di-skip (sudah <= batas), %d error.",
-					compressed, skipped, errCount,
-				))
+				statusFooter.SetText(fmt.Sprintf(tr().doneSummary, compressed, skipped, errCount))
 			})
 		}()
 	}
 
-	startBtn = widget.NewButtonWithIcon("Mulai Kompres", theme.MediaPlayIcon(), func() {
+	startBtn = widget.NewButtonWithIcon(tr().startCompress, theme.MediaPlayIcon(), func() {
+		s := tr()
 		mu.Lock()
 		pathsCopy := append([]string(nil), selectedPaths...)
 		mu.Unlock()
 
 		imgs, _ := compressor.CollectImages(pathsCopy, recursiveChk.Checked)
 		if len(imgs) == 0 {
-			dialog.ShowInformation("Kosong", "Pilih minimal 1 file atau folder berisi gambar.", w)
+			dialog.ShowInformation(s.emptyTitle, s.emptyMsg, w)
 			return
 		}
 
 		maxMB, err := strconv.ParseFloat(strings.TrimSpace(maxMBEntry.Text), 64)
 		if err != nil || maxMB <= 0 {
-			dialog.ShowError(fmt.Errorf("Target Maksimal (MB) tidak valid"), w)
+			dialog.ShowError(fmt.Errorf("%s", s.invalidMaxMB), w)
 			return
 		}
 		minQ, err := strconv.Atoi(strings.TrimSpace(minQualEntry.Text))
 		if err != nil || minQ < 20 || minQ > 95 {
-			dialog.ShowError(fmt.Errorf("Min Quality harus antara 20 dan 95"), w)
+			dialog.ShowError(fmt.Errorf("%s", s.invalidMinQ), w)
 			return
 		}
 
 		maxBytes := int64(maxMB * 1024 * 1024)
-		inPlace := modeRadio.Selected == "Timpa File Asli (In-Place)"
 		outDir := strings.TrimSpace(outDirEntry.Text)
-		if !inPlace && outDir == "" {
-			dialog.ShowError(fmt.Errorf("Folder output tidak boleh kosong"), w)
+		if !isInPlaceMode && outDir == "" {
+			dialog.ShowError(fmt.Errorf("%s", s.emptyOutDir), w)
 			return
 		}
 
-		if inPlace {
+		if isInPlaceMode {
 			dialog.ShowConfirm(
-				"Konfirmasi Timpa Asli",
-				fmt.Sprintf("%d file akan diperiksa dan file di atas %.2f MB akan ditimpa langsung. Lanjutkan?", len(imgs), maxMB),
+				s.confirmTitle,
+				fmt.Sprintf(s.confirmMsg, len(imgs), maxMB),
 				func(ok bool) {
 					if ok {
 						runCompression(imgs, maxBytes, minQ, true, outDir)
@@ -352,11 +544,20 @@ func main() {
 	})
 	startBtn.Importance = widget.HighImportance
 
-	cancelBtn = widget.NewButtonWithIcon("Batal", theme.CancelIcon(), func() {
+	cancelBtn = widget.NewButtonWithIcon(tr().cancel, theme.CancelIcon(), func() {
 		cancelFlag.Store(true)
-		statusFooter.SetText("Membatalkan...")
+		statusFooter.SetText(tr().cancelling)
 	})
 	cancelBtn.Disable()
+
+	topBar := container.NewHBox(
+		container.NewVBox(titleLabel, subLabel),
+		layout.NewSpacer(),
+		themeTextLabel,
+		themeSelect,
+		langTextLabel,
+		langSelect,
+	)
 
 	inputCard := widget.NewCard("", "", container.NewVBox(
 		inputInfo,
@@ -364,18 +565,18 @@ func main() {
 	))
 
 	limitRow := container.NewGridWithColumns(4,
-		widget.NewLabel("Target Max (MB):"),
+		maxMBLabel,
 		maxMBEntry,
-		widget.NewLabel("Min Quality JPEG:"),
+		minQualLabel,
 		minQualEntry,
 	)
-	outRow := container.NewBorder(nil, nil, widget.NewLabel("Folder Output:"), browseOutBtn, outDirEntry)
+	outRow := container.NewBorder(nil, nil, outFolderLabel, browseOutBtn, outDirEntry)
 	settingsCard := widget.NewCard("", "", container.NewVBox(limitRow, modeRadio, outRow))
 
 	actionRow := container.NewBorder(nil, nil, nil, container.NewHBox(startBtn, cancelBtn), progressBar)
 
 	content := container.NewBorder(
-		container.NewVBox(titleLabel, subLabel, inputCard, settingsCard, actionRow),
+		container.NewVBox(topBar, inputCard, settingsCard, actionRow),
 		statusFooter,
 		nil,
 		nil,

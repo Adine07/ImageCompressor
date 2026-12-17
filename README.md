@@ -18,7 +18,7 @@ Designed for field documentation, GIS, and survey workflows where images must me
 - **Smart Two-Stage Compression**:
   1. **Skip Under Limit**: Files already at or below the target size are copied untouched (or skipped in-place) to avoid unnecessary quality loss.
   2. **Quality Binary Search + Adaptive Downscaling**: Finds the highest JPEG quality (down to the configured minimum) that fits under the target size at native resolution before progressively downscaling dimensions (`0.85x` per step via `CatmullRom`) only if necessary.
-- **Cross-Platform Dark GUI**: Clean dark-themed interface powered by `Fyne v2` with drag-and-drop support, real-time progress bar, cancellation support, and a per-file summary table showing before/after sizes and EXIF GPS status.
+- **Cross-Platform GUI (Light & Dark Themes + Bilingual)**: Clean interface powered by `Fyne v2` defaulting to **Light Mode** and **English**, with instant runtime toggles for **Dark Mode** and **Bahasa Indonesia**, drag-and-drop support, real-time progress bar, cancellation support, and a per-file summary table showing before/after sizes and EXIF GPS status.
 - **Automated CI Builds**: GitHub Actions compiles standalone binaries for both **Windows (`.exe`)** and **Linux**.
 
 ---
