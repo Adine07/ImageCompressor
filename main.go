@@ -357,15 +357,22 @@ func main() {
 		minQualLabel.SetText(s.minQuality)
 		outFolderLabel.SetText(s.outputFolder)
 		browseOutBtn.SetText(s.browse)
-		startBtn.SetText(s.startCompress)
-		cancelBtn.SetText(s.cancel)
+		if startBtn != nil {
+			startBtn.SetText(s.startCompress)
+		}
+		if cancelBtn != nil {
+			cancelBtn.SetText(s.cancel)
+		}
 
-		isDark := themeSelect.Selected == translations["en"].themeDark || themeSelect.Selected == translations["id"].themeDark
-		themeSelect.Options = []string{s.themeLight, s.themeDark}
-		if isDark {
-			themeSelect.SetSelected(s.themeDark)
-		} else {
-			themeSelect.SetSelected(s.themeLight)
+		isDark := themeSelect != nil && (themeSelect.Selected == translations["en"].themeDark || themeSelect.Selected == translations["id"].themeDark)
+		if themeSelect != nil {
+			themeSelect.Options = []string{s.themeLight, s.themeDark}
+			if isDark {
+				themeSelect.Selected = s.themeDark
+			} else {
+				themeSelect.Selected = s.themeLight
+			}
+			themeSelect.Refresh()
 		}
 
 		modeRadio.Options = []string{s.modeOutputDir, s.modeInPlace}
@@ -390,7 +397,7 @@ func main() {
 			a.Settings().SetTheme(theme.LightTheme())
 		}
 	})
-	themeSelect.SetSelected(tr().themeLight)
+	themeSelect.Selected = tr().themeLight
 
 	langSelect := widget.NewSelect([]string{"English", "Bahasa Indonesia"}, func(selected string) {
 		if selected == "Bahasa Indonesia" {
@@ -399,7 +406,7 @@ func main() {
 			applyLanguage("en")
 		}
 	})
-	langSelect.SetSelected("English")
+	langSelect.Selected = "English"
 
 	runCompression := func(imgs []string, maxBytes int64, minQ int, inPlace bool, outDir string) {
 		running.Store(true)
