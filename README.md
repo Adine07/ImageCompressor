@@ -65,9 +65,9 @@ Download the standalone binary built by GitHub Actions:
 
 - **Go 1.24+**
 - **C compiler (`gcc`)** (for Fyne CGO bindings)
-- **Linux only**: OpenGL, X11, and Wayland development headers:
+- **Linux only**: OpenGL, X11, Wayland, and GTK3 development headers:
   ```bash
-  sudo apt update && sudo apt install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+  sudo apt update && sudo apt install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev libgtk-3-dev
   ```
 
 ### Run Locally
