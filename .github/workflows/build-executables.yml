@@ -1,4 +1,4 @@
-name: Build Windows Executable
+name: Build Executables (Windows & Linux)
 
 on:
   push:
@@ -36,4 +36,34 @@ jobs:
         with:
           name: ImageCompressor-Windows-exe
           path: dist/ImageCompressor.exe
+          if-no-files-found: error
+
+  build-linux:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build ImageCompressor (Linux)
+        run: |
+          pyinstaller --noconsole --onefile --name ImageCompressor app.py
+
+      - name: Upload Linux executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImageCompressor-Linux
+          path: dist/ImageCompressor
           if-no-files-found: error
